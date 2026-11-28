@@ -1,0 +1,657 @@
+@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Londrina+Solid:wght@100;300;400;900&display=swap');
+
+/* Reset */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #FFFDF7;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #3C493C;
+}
+
+/* Views: [hidden] must win over display rules */
+[hidden] {
+    display: none !important;
+}
+
+/* ==========================
+   HOME VIEW
+   ========================== */
+.main {
+    background: #DCE8DC;
+    width: 80%;
+    max-width: 900px;
+    padding: 40px;
+    border-radius: 24px;
+}
+
+.header {
+    text-align: center;
+}
+
+.main h1 {
+    color: #3E493C;
+    text-align: center;
+    font-size: 40px;
+    font-family: "Bungee", sans-serif;
+    letter-spacing: 2px;
+    margin: 0;
+}
+
+.main p {
+    color: #6D8069;
+    font-family: "Londrina Solid", sans-serif;
+}
+
+.h1-img {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.header-img img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.upload-box {
+    background: #FFFDF7;
+    border: 2px dashed #B7C9B1;
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    width: 400px;
+    margin: 30px auto;
+}
+
+.upload-label {
+    cursor: pointer;
+    display: block;
+}
+
+.upload-icon {
+    font-size: 40px;
+    color: #6D8069;
+}
+
+.upload-label h3 {
+    color: #3E493C;
+}
+
+.upload-label p {
+    color: #6D8069;
+}
+
+#imageInput {
+    display: none;
+}
+
+.main-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+button {
+    background-color: #6D8069;
+    color: #FFFDF7;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+button:hover {
+    background-color: #3E493C;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(62, 73, 60, 0.15);
+}
+
+button:active {
+    transform: translateY(0);
+}
+
+#imagePreview {
+    display: none;
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 14px solid #c3ffcc;
+    margin: 0 auto 20px;
+}
+
+/* ==========================
+   EDIT VIEW
+   ========================== */
+.edit-main {
+    width: 92%;
+    max-width: 1200px;
+    margin: 25px auto;
+    min-height: 90vh;
+    padding: 25px 40px;
+    border-radius: 22px;
+}
+
+.navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 2px solid #536453;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.nav-logo {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #3C493C;
+}
+
+.brand img {
+    width: 45px;
+    height: 45px;
+    object-fit: contain;
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+}
+
+.nav-links a {
+    text-decoration: none;
+    color: #fafffa;
+    font-weight: 600;
+    font-size: 15px;
+    transition: 0.25s ease;
+    background-color: #71836D;
+    padding: 5px;
+    border-radius: 3px;
+}
+
+.nav-links a:hover {
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    background-color: #3C493C;
+}
+
+.image-container {
+    background-color: #faf1d7;
+    min-height: 500px;
+    width: 100%;
+    border: 1px solid #B8C9B5;
+    border-radius: 12px;
+    margin-top: 25px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px;
+}
+
+#editorImage {
+    max-width: 100%;
+    max-height: 450px;
+    object-fit: contain;
+    border-radius: 10px;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin: 20px auto;
+    padding: 15px;
+    background-color: #FFFCF5;
+    border: 1px solid #B8C9B5;
+    border-radius: 16px;
+}
+
+.tool-btn {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: #3C493C;
+    padding: 14px 22px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.tool-btn:hover {
+    background-color: #E8DCC8;
+    transform: none;
+    box-shadow: none;
+}
+
+.tool-btn.active {
+    background-color: #71836D;
+    color: white;
+}
+
+/* ==========================
+   RESPONSIVE DESIGN
+   ========================== */
+
+/* Tablets and smaller screens */
+@media (max-width: 768px) {
+    body {
+        padding: 20px;
+    }
+
+    .main {
+        width: 100%;
+        max-width: 100%;
+        padding: 30px 20px;
+    }
+
+    .main h1 {
+        font-size: 32px;
+    }
+
+    .header-img img {
+        width: 60px;
+        height: 60px;
+    }
+
+    .upload-box {
+        width: 100%;
+        max-width: 400px;
+        padding: 30px 20px;
+    }
+}
+
+/* Edit view on small screens */
+@media (max-width: 600px) {
+    .edit-main {
+        width: 95%;
+        padding: 20px;
+        min-height: 95vh;
+    }
+
+    .navbar {
+        padding: 10px 5px;
+    }
+
+    .nav-logo {
+        font-size: 20px;
+    }
+
+    .brand img {
+        width: 30px;
+        height: 30px;
+    }
+
+    .nav-links {
+        gap: 15px;
+    }
+
+    .toolbar {
+        gap: 5px;
+        padding: 8px;
+        flex-wrap: wrap;
+    }
+
+    .tool-btn {
+        flex: 1;
+        padding: 12px 8px;
+        font-size: 13px;
+    }
+}
+
+/* Mobile phones */
+@media (max-width: 480px) {
+    body {
+        padding: 12px;
+    }
+
+    .main {
+        padding: 25px 16px;
+        border-radius: 20px;
+    }
+
+    .main h1 {
+        font-size: 26px;
+        letter-spacing: 1px;
+    }
+
+    .h1-img {
+        gap: 6px;
+    }
+
+    .header-img img {
+        width: 45px;
+        height: 45px;
+    }
+
+    .header p {
+        font-size: 15px;
+    }
+
+    .upload-box {
+        padding: 25px 15px;
+        margin: 24px auto;
+        border-radius: 16px;
+    }
+
+    .upload-label h3 {
+        font-size: 18px;
+    }
+
+    .upload-label p {
+        font-size: 14px;
+    }
+
+    .upload-icon {
+        font-size: 32px;
+    }
+
+    .main-buttons {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    button {
+        padding: 12px 22px;
+        font-size: 15px;
+    }
+}
+
+/* Very small phones */
+@media (max-width: 350px) {
+    .main h1 {
+        font-size: 22px;
+    }
+
+    .header-img img {
+        width: 38px;
+        height: 38px;
+    }
+
+    .upload-box {
+        padding: 20px 10px;
+    }
+
+    button {
+        padding: 11px 18px;
+    }
+}
+
+/* ==========================
+   CROPPING TOOL
+   ========================== */
+
+.crop-controls {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px auto;
+}
+
+.cancel-btn {
+    background-color: #A78383;
+}
+
+/* Make the cropper fit our editor */
+.image-container img {
+    max-width: 100%;
+}
+
+/* Cropper image sizing */
+.cropper-container {
+    max-width: 100%;
+}
+
+/* ==========================
+   ADJUST TOOL
+   ========================== */
+
+.adjust-controls {
+    background: #FFFCF5;
+    border: 1px solid #B8C9B5;
+    border-radius: 18px;
+    padding: 25px;
+    margin: 20px auto;
+    max-width: 700px;
+}
+
+.adjust-slider {
+    display: grid;
+    grid-template-columns: 120px 1fr 60px;
+    align-items: center;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.adjust-slider label {
+    color: #3C493C;
+    font-weight: 600;
+}
+
+.adjust-slider input[type="range"] {
+    width: 100%;
+    accent-color: #71836D;
+    cursor: pointer;
+}
+
+.adjust-slider span {
+    color: #6D8069;
+    text-align: right;
+    font-size: 14px;
+}
+
+.adjust-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+@media (max-width: 600px) {
+    .adjust-slider {
+        grid-template-columns: 90px 1fr 45px;
+        gap: 8px;
+    }
+
+    .adjust-controls {
+        padding: 15px;
+    }
+}
+
+/* ==========================
+   MARKUP TOOL
+   ========================== */
+
+.markup-controls {
+    background: #FFFCF5;
+    border: 1px solid #B8C9B5;
+    border-radius: 18px;
+    padding: 25px;
+    margin: 20px auto;
+    max-width: 800px;
+}
+
+.markup-options {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    flex-wrap: wrap;
+}
+
+.markup-setting {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #3C493C;
+    font-weight: 600;
+}
+
+#brushColor {
+    width: 45px;
+    height: 35px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+#brushSize {
+    accent-color: #71836D;
+    cursor: pointer;
+}
+
+#brushSizeValue {
+    color: #6D8069;
+    min-width: 40px;
+}
+
+.markup-text {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 25px 0;
+    flex-wrap: wrap;
+}
+
+#markupTextInput {
+    padding: 12px;
+    border: 1px solid #B8C9B5;
+    border-radius: 12px;
+    font-size: 15px;
+    min-width: 200px;
+    outline: none;
+}
+
+#markupTextInput:focus {
+    border-color: #71836D;
+}
+
+.markup-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.markup-buttons button {
+    padding: 12px 20px;
+}
+
+#cancelMarkup {
+    background-color: #A78383;
+}
+
+/* Markup canvas */
+#markupCanvas {
+    display: none;
+    max-width: 100%;
+    max-height: 450px;
+    object-fit: contain;
+    cursor: crosshair;
+    border-radius: 10px;
+    touch-action: none;
+}
+
+@media (max-width: 600px) {
+    .markup-controls {
+        padding: 15px;
+    }
+
+    .markup-options {
+        gap: 15px;
+    }
+
+    .markup-setting {
+        flex-wrap: wrap;
+    }
+
+    #markupTextInput {
+        width: 100%;
+    }
+}
+
+.markup-buttons button.active {
+    background-color: #3E493C;
+    outline: 2px solid #B7C9B1;
+}
+
+.upload-box.drag-over {
+    border-color: #6D8069;
+    background: #F1F7EF;
+}
+
+/* Background Removal Panel */
+.bg-remove-controls {
+    width: 100%;
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 20px;
+    background: #f1f8f4;
+    border: 1px solid #d3e8dc;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.bg-remove-controls p {
+    margin-bottom: 15px;
+    color: #315b48;
+    font-size: 14px;
+}
+
+.bg-remove-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.bg-remove-buttons button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    background: #b8ddc9;
+    color: #234d39;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.bg-remove-buttons button:hover {
+    transform: translateY(-2px);
+    background: #a4d1b8;
+}
+
+#cancelBgRemoval {
+    background: #e6e6e6;
+    color: #444;
+}
+
+#removeBackgroundBtn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}

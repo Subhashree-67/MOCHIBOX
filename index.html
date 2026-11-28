@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mochibox</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+</head>
+
+<body>
+
+    <!-- ============ HOME VIEW ============ -->
+    <div class="main" id="homeView">
+        <div class="header">
+            <div class="h1-img">
+                <h1>MOCHIBOX</h1>
+                <div class="header-img">
+                    <img src="https://i.ibb.co/VWxZsRqd/Gemini-Generated-Image-5lceg75lceg75lce-removebg-preview.png"
+                        alt="Mochibox logo">
+                </div>
+            </div>
+            <p>Upload, edit, and share — all in one little box.</p>
+        </div>
+
+        <div class="upload-box">
+            <img id="imagePreview" alt="Selected image preview">
+            <label for="imageInput" class="upload-label">
+                <span class="upload-icon">＋</span>
+                <h3>Drop your image here</h3>
+                <p>or click to browse your files</p>
+            </label>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+
+        <div class="main-buttons">
+            <button class="upload" id="upload">Upload</button>
+            <button class="Edit" id="Edit">Edit</button>
+        </div>
+    </div>
+
+    <!-- ============ EDIT VIEW ============ -->
+    <div class="main edit-main" id="editView" hidden>
+        <nav class="navbar">
+            <div class="brand" id="brandHome" title="Back to home">
+                <div class="nav-logo">MOCHIBOX</div>
+                <img src="https://i.ibb.co/VWxZsRqd/Gemini-Generated-Image-5lceg75lceg75lce-removebg-preview.png"
+                    alt="Mochibox logo">
+            </div>
+
+            <div class="nav-links">
+                <a href="#" id="saveLink">Save</a>
+                <a href="#" id="hostLink">Host</a>
+            </div>
+        </nav>
+
+        <div class="image-container">
+            <img id="editorImage" alt="Image ready for editing">
+        </div>
+
+        <!-- MOCHIBOX HOSTING PANEL -->
+        <div class="host-panel" id="hostPanel" hidden>
+            <h2>Your image is ready to host</h2>
+            <p>Upload your edited image and get a public link.</p>
+
+            <button id="generateUrlBtn">Generate Live URL</button>
+
+            <p id="hostStatus"></p>
+
+            <div id="hostResults" hidden>
+                <label for="publicUrl">Public URL</label>
+                <input type="text" id="publicUrl" readonly>
+                <button id="copyUrlBtn">Copy URL</button>
+
+                <label for="htmlCode">HTML Embed</label>
+                <textarea id="htmlCode" readonly></textarea>
+                <button id="copyHtmlBtn">Copy HTML</button>
+
+                <label for="markdownCode">Markdown</label>
+                <textarea id="markdownCode" readonly></textarea>
+                <button id="copyMarkdownBtn">Copy Markdown</button>
+            </div>
+        </div>
+
+        <div class="tools">
+            <div class="toolbar">
+                <button class="tool-btn active" data-tool="crop">✂ Crop</button>
+                <button class="tool-btn" data-tool="adjust">◐ Adjust</button>
+                <button class="tool-btn" data-tool="remove-bg">✦ BG Removing</button>
+                <button class="tool-btn" data-tool="markup">✎ Markup</button>
+            </div>
+            <!-- Crop tool controls -->
+            <div id="cropControls" class="crop-controls" hidden>
+                <button id="applyCrop">Apply Crop</button>
+                <button id="cancelCrop" class="cancel-btn">Cancel</button>
+            </div>
+            <!-- Adjust tool controls -->
+            <div id="adjustControls" class="adjust-controls" hidden>
+
+                <div class="adjust-slider">
+                    <label for="brightness">Brightness</label>
+                    <input type="range" id="brightness" min="0" max="200" value="100">
+                    <span id="brightnessValue">100%</span>
+                </div>
+
+                <div class="adjust-slider">
+                    <label for="contrast">Contrast</label>
+                    <input type="range" id="contrast" min="0" max="200" value="100">
+                    <span id="contrastValue">100%</span>
+                </div>
+
+                <div class="adjust-slider">
+                    <label for="saturation">Saturation</label>
+                    <input type="range" id="saturation" min="0" max="200" value="100">
+                    <span id="saturationValue">100%</span>
+                </div>
+
+                <div class="adjust-slider">
+                    <label for="grayscale">Grayscale</label>
+                    <input type="range" id="grayscale" min="0" max="100" value="0">
+                    <span id="grayscaleValue">0%</span>
+                </div>
+
+                <div class="adjust-slider">
+                    <label for="blur">Blur</label>
+                    <input type="range" id="blur" min="0" max="10" value="0" step="0.1">
+                    <span id="blurValue">0px</span>
+                </div>
+
+                <div class="adjust-buttons">
+                    <button id="resetAdjust">Reset</button>
+                    <button id="applyAdjust">Apply Adjustments</button>
+                </div>
+
+            </div>
+            <!-- Background Removal Controls -->
+            <div id="bgRemoveControls" class="bg-remove-controls" hidden>
+
+                <p id="bgStatus">Ready to remove the background.</p>
+
+                <div class="bg-remove-buttons">
+                    <button id="removeBackgroundBtn">✦ Remove Background</button>
+                    <button id="applyBgRemoval" hidden>Apply</button>
+                    <button id="cancelBgRemoval" class="cancel-btn">Cancel</button>
+                </div>
+
+            </div>
+            <!-- Markup tool controls -->
+            <div id="markupControls" class="markup-controls" hidden>
+
+                <div class="markup-options">
+
+                    <div class="markup-setting">
+                        <label for="brushColor">Color</label>
+                        <input type="color" id="brushColor" value="#ff3366">
+                    </div>
+
+                    <div class="markup-setting">
+                        <label for="brushSize">Brush Size</label>
+                        <input type="range" id="brushSize" min="1" max="40" value="5">
+                        <span id="brushSizeValue">5px</span>
+                    </div>
+
+                </div>
+
+                <div class="markup-text">
+                    <input type="text" id="markupTextInput" placeholder="Type text to add to image">
+                    <button id="addMarkupText">Add Text</button>
+                </div>
+
+                <div class="markup-buttons">
+                    <button id="undoMarkup">Undo</button>
+                    <button id="clearMarkup">Clear</button>
+                    <button id="applyMarkup">Apply</button>
+                    <button id="cancelMarkup" class="cancel-btn">Cancel</button>
+                    <button id="toggleEraser">🧽 Eraser</button>
+                    <button id="deleteMarkupText">Delete Text</button>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
