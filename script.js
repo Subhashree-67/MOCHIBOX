@@ -6,22 +6,8 @@
    + Supabase hosting (Generate URL / HTML / Markdown)
    ===================================================== */
 
-/* ==========================
-   SUPABASE
-   ========================== */
-
-const SUPABASE_URL = "https://dlqgogfzdkzvndjrdrnj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_y9vpLlopJv1VIvpmzoXEEg_Z_amJJji";
-const BUCKET = "mochibox-assets";   // must be a PUBLIC bucket with an insert policy for anon
-
-// Named supabaseClient so it can't clash with the library's window.supabase
-const supabaseClient = (window.supabase && window.supabase.createClient)
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-    : null;
-
-if (!supabaseClient) {
-    console.error("Supabase library didn't load. Add its <script> tag before script.js.");
-}
+const IMGBB_KEY = "d653ffb8bb1b68fe5c7913d4887c5b46";
+const IMGBB_EXPIRATION = 0;   // seconds (30 days). Set to 0 to keep images forever.
 
 
 /* ==========================
