@@ -6,7 +6,8 @@
    What this file does:
      1. HOME view  : pick / drag-drop an image
      2. EDIT view  : crop, adjust, remove background, markup
-     3. HOSTING    : compress the image, upload it to ImgBB,
+     3. HOSTING    : compress the image, send it to a Cloudflare Worker
+                     (worker.js) that uploads it to ImgBB with the secret key,
                      and show the public URL / HTML / Markdown
 
    How the code is organised (search for these headings):
@@ -21,14 +22,13 @@
    ========================== */
 
 const CONFIG = {
-    // ImgBB API key (get one at api.imgbb.com).
-    // NOTE: this is visible to anyone who views the page source, so use a key
-    // made just for Mochibox and regenerate it if it is ever abused.
-    IMGBB_KEY: "d653ffb8bb1b68fe5c7913d4887c5b46",
+    // Address of your Cloudflare Worker (it holds the secret ImgBB key).
+    // Replace YOUR-SUBDOMAIN with the one Cloudflare shows after you deploy.
+    UPLOAD_ENDPOINT: "https://mochibox-upload.subhothedev.workers.dev",
 
-    // How long hosted images stay online, in seconds.
-    // 2592000 = 30 days. Use 0 to keep images forever.
-    IMGBB_EXPIRATION: 2592000,
+    // Only used for the "Links stay online for X days" message.
+    // The real expiry is set inside worker.js (EXPIRATION). Keep them in sync.
+    LINK_LIFETIME_DAYS: 30,
 
     // Biggest file we accept when the user picks one (protects the browser's memory).
     MAX_INPUT_BYTES: 25 * 1024 * 1024,
@@ -494,17 +494,13 @@ async function prepareForUpload(blob) {
     return best;
 }
 
-// Uploads a Blob to ImgBB and returns the direct image URL
-async function uploadToImgBB(blob) {
+// Sends a Blob to our Cloudflare Worker, which uploads it to ImgBB
+// (the Worker holds the secret key). Returns the direct image URL.
+async function uploadImage(blob) {
     const form = new FormData();
     form.append("image", blob, "mochibox." + (EXTENSIONS[blob.type] || "png"));
 
-    let endpoint = "https://api.imgbb.com/1/upload?key=" + CONFIG.IMGBB_KEY;
-    if (CONFIG.IMGBB_EXPIRATION > 0) {
-        endpoint += "&expiration=" + CONFIG.IMGBB_EXPIRATION;
-    }
-
-    const res = await fetch(endpoint, { method: "POST", body: form });
+    const res = await fetch(CONFIG.UPLOAD_ENDPOINT, { method: "POST", body: form });
 
     let json = null;
     try {
@@ -514,11 +510,10 @@ async function uploadToImgBB(blob) {
     }
 
     if (!res.ok || !json || !json.success) {
-        const message = json && json.error && json.error.message;
-        throw new Error(message || "ImgBB upload failed (status " + res.status + ").");
+        throw new Error((json && json.error) || "Upload failed (status " + res.status + ").");
     }
 
-    return json.data.url;   // direct link to the image
+    return json.url;   // direct link to the image
 }
 
 function setHostStatus(text) {
@@ -527,8 +522,8 @@ function setHostStatus(text) {
 
 // Tells the user how long links last, e.g. "Links stay online for 30 days."
 function expiryNote() {
-    if (CONFIG.IMGBB_EXPIRATION <= 0) return "";
-    const days = Math.round(CONFIG.IMGBB_EXPIRATION / 86400);
+    const days = CONFIG.LINK_LIFETIME_DAYS;
+    if (!days) return "";
     return " Links stay online for " + days + " day" + (days === 1 ? "" : "s") + ".";
 }
 
@@ -572,9 +567,9 @@ if (generateUrlBtn) {
                     formatBytes(CONFIG.MAX_UPLOAD_BYTES) + "). Try cropping it first.");
             }
 
-            // 3. Upload to ImgBB
+            // 3. Upload through the Worker (which forwards it to ImgBB)
             setHostStatus("Uploading (" + formatBytes(blob.size) + ")...");
-            const liveUrl = await uploadToImgBB(blob);
+            const liveUrl = await uploadImage(blob);
 
             // 4. Show the results
             if (publicUrlInput) publicUrlInput.value = liveUrl;
