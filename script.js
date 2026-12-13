@@ -2,38 +2,91 @@
 
 /* =====================================================
    MOCHIBOX - script.js
-   Home view + Edit view (crop, adjust, bg removal, markup)
-   + Supabase hosting (Generate URL / HTML / Markdown)
+
+   What this file does:
+     1. HOME view  : pick / drag-drop an image
+     2. EDIT view  : crop, adjust, remove background, markup
+     3. HOSTING    : compress the image, upload it to ImgBB,
+                     and show the public URL / HTML / Markdown
+
+   How the code is organised (search for these headings):
+     CONFIG -> ELEMENTS -> STATE -> HELPERS -> HOME -> NAVBAR
+     -> HOSTING -> TOOLBAR -> CROP -> ADJUST -> BG REMOVAL -> MARKUP
    ===================================================== */
 
-const IMGBB_KEY = "d653ffb8bb1b68fe5c7913d4887c5b46";
-const IMGBB_EXPIRATION = 0;   // seconds (30 days). Set to 0 to keep images forever.
+
+/* ==========================
+   CONFIG
+   Everything you might want to change lives here.
+   ========================== */
+
+const CONFIG = {
+    // ImgBB API key (get one at api.imgbb.com).
+    // NOTE: this is visible to anyone who views the page source, so use a key
+    // made just for Mochibox and regenerate it if it is ever abused.
+    IMGBB_KEY: "d653ffb8bb1b68fe5c7913d4887c5b46",
+
+    // How long hosted images stay online, in seconds.
+    // 2592000 = 30 days. Use 0 to keep images forever.
+    IMGBB_EXPIRATION: 2592000,
+
+    // Biggest file we accept when the user picks one (protects the browser's memory).
+    MAX_INPUT_BYTES: 25 * 1024 * 1024,
+
+    // Biggest file we send to ImgBB (after compression).
+    MAX_UPLOAD_BYTES: 5 * 1024 * 1024,
+
+    // Images larger than this (in pixels, longest side) are shrunk before upload.
+    MAX_UPLOAD_SIDE: 2000,
+
+    // Only these types can be loaded. SVG is left out on purpose:
+    // SVG files can contain scripts, which is risky on a public link.
+    ALLOWED_TYPES: [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "image/bmp",
+        "image/avif"
+    ]
+};
+
+// File extension for each image type (used for download / upload file names)
+const EXTENSIONS = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/bmp": "bmp",
+    "image/avif": "avif"
+};
 
 
 /* ==========================
    ELEMENTS
    ========================== */
 
+// Views
 const homeView = document.getElementById("homeView");
 const editView = document.getElementById("editView");
 
+// Home
 const imageInput = document.getElementById("imageInput");
 const imagePreview = document.getElementById("imagePreview");
-const editorImage = document.getElementById("editorImage");
-const imageContainer = document.querySelector(".image-container");
-
 const uploadBox = document.querySelector(".upload-box");
 const uploadHeading = document.querySelector(".upload-box h3");
 const uploadText = document.querySelector(".upload-box p");
-
 const uploadButton = document.getElementById("upload");
 const editButton = document.getElementById("Edit");
 
+// Edit view
+const editorImage = document.getElementById("editorImage");
+const imageContainer = document.querySelector(".image-container");
 const brandHome = document.getElementById("brandHome");
 const saveLink = document.getElementById("saveLink");
 const hostLink = document.getElementById("hostLink");
 
-// Host panel (every one of these may be missing from the HTML; the code handles that)
+// Host panel (the code copes if any of these are missing from the HTML)
 const hostPanel = document.getElementById("hostPanel");
 const generateUrlBtn = document.getElementById("generateUrlBtn");
 const hostStatus = document.getElementById("hostStatus");
@@ -45,6 +98,7 @@ const copyUrlBtn = document.getElementById("copyUrlBtn");
 const copyHtmlBtn = document.getElementById("copyHtmlBtn");
 const copyMarkdownBtn = document.getElementById("copyMarkdownBtn");
 
+// Toolbar
 const toolButtons = document.querySelectorAll(".tool-btn");
 
 // Crop
@@ -88,6 +142,7 @@ const cancelMarkupButton = document.getElementById("cancelMarkup");
 const toggleEraserButton = document.getElementById("toggleEraser");
 const deleteMarkupTextButton = document.getElementById("deleteMarkupText");
 
+// Which control panel belongs to which tool
 const panels = {
     crop: cropControls,
     adjust: adjustControls,
@@ -95,22 +150,12 @@ const panels = {
     markup: markupControls
 };
 
-const EXTENSIONS = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/webp": "webp",
-    "image/gif": "gif",
-    "image/bmp": "bmp",
-    "image/avif": "avif",
-    "image/svg+xml": "svg"
-};
-
 
 /* ==========================
    STATE
    ========================== */
 
-// The Blob is the source of truth; the URL is just a handle used to display it.
+// The Blob is the source of truth; the URL is only a handle used to display it.
 const state = {
     blob: null,
     url: null,
@@ -118,16 +163,16 @@ const state = {
 };
 
 let activeTool = null;   // "crop" | "adjust" | "remove-bg" | "markup" | null
-let toolSession = 0;     // changes every time a tool closes (cancels stale async work)
-let busy = false;        // true while an apply/save/upload is running
+let toolSession = 0;     // goes up every time a tool closes, so stale async work can cancel itself
+let busy = false;        // true while an apply / save / upload is running
 
 let cropper = null;
 
-// Background removal state
-let bgResultBlob = null;
-let bgLib = null;
+// Background removal
+let bgResultBlob = null; // the un-applied result (preview only)
+let bgLib = null;        // the AI library, loaded the first time it's needed
 
-// Markup state
+// Markup
 let markupCanvas = null;
 let markupCtx = null;
 let markupImage = null;
@@ -149,12 +194,13 @@ let redrawFrame = 0;
    HELPERS
    ========================== */
 
+// Show either the home view or the edit view
 function showView(name) {
     homeView.hidden = name !== "home";
     editView.hidden = name !== "edit";
 }
 
-// Sets img.src and resolves when it has loaded
+// Sets img.src and resolves once the image has loaded
 function setImageSrc(img, url) {
     if (img.getAttribute("src") === url && img.complete && img.naturalWidth > 0) {
         return Promise.resolve(img);
@@ -173,10 +219,12 @@ function setImageSrc(img, url) {
     });
 }
 
+// Loads a URL into a fresh Image object
 function loadImage(url) {
     return setImageSrc(new Image(), url);
 }
 
+// Canvas -> PNG Blob (PNG keeps transparency and doesn't lose quality while editing)
 function canvasToBlob(canvas) {
     return new Promise(function (resolve, reject) {
         canvas.toBlob(function (blob) {
@@ -186,7 +234,7 @@ function canvasToBlob(canvas) {
     });
 }
 
-// Replace the working image with a new Blob (after an edit is applied)
+// Replaces the working image with a new Blob (called after an edit is applied)
 async function setCurrentImage(blob) {
     const oldUrl = state.url;
     const newUrl = URL.createObjectURL(blob);
@@ -205,12 +253,11 @@ async function setCurrentImage(blob) {
     if (oldUrl) URL.revokeObjectURL(oldUrl);
 }
 
-// crypto.randomUUID only exists on HTTPS / localhost, so keep a fallback
-function makeId() {
-    if (window.crypto && typeof crypto.randomUUID === "function") {
-        return crypto.randomUUID();
-    }
-    return Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+// 1234567 -> "1.2 MB"
+function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 
@@ -218,11 +265,17 @@ function makeId() {
    HOME: FILE SELECTION
    ========================== */
 
+// Validates a chosen file and stores it as the working image
 function loadFile(file) {
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-        alert("Please select a valid image file!");
+    if (!CONFIG.ALLOWED_TYPES.includes(file.type)) {
+        alert("Please choose a PNG, JPG, WebP, GIF, BMP or AVIF image.");
+        return;
+    }
+
+    if (file.size > CONFIG.MAX_INPUT_BYTES) {
+        alert("That file is too big. Please choose one under " + formatBytes(CONFIG.MAX_INPUT_BYTES) + ".");
         return;
     }
 
@@ -245,7 +298,7 @@ imageInput.addEventListener("change", function () {
     imageInput.value = "";
 });
 
-// Drag & drop
+// Drag & drop onto the upload box
 uploadBox.addEventListener("dragenter", function (e) {
     e.preventDefault();
     uploadBox.classList.add("drag-over");
@@ -268,7 +321,7 @@ uploadBox.addEventListener("drop", function (e) {
     loadFile(e.dataTransfer.files[0]);
 });
 
-// Stop the browser from opening a dropped file when missing the box
+// Stop the browser from opening a dropped file when the user misses the box
 window.addEventListener("dragover", function (e) { e.preventDefault(); });
 window.addEventListener("drop", function (e) { e.preventDefault(); });
 
@@ -277,7 +330,7 @@ window.addEventListener("drop", function (e) { e.preventDefault(); });
    HOME: BUTTONS
    ========================== */
 
-// Opens the edit view with the current image
+// Opens the edit view with the current image. Returns true on success.
 async function openEditView() {
     closeActiveTool();
 
@@ -302,7 +355,7 @@ editButton.addEventListener("click", async function () {
     await openEditView();
 });
 
-// Upload takes you to the edit view with the host panel open, ready to generate a URL
+// "Upload" opens the edit view with the host panel already open
 uploadButton.addEventListener("click", async function () {
     if (!state.blob) {
         alert("Please select an image first!");
@@ -322,7 +375,7 @@ uploadButton.addEventListener("click", async function () {
 
 
 /* ==========================
-   EDIT: NAVBAR
+   EDIT: NAVBAR (home / save / host)
    ========================== */
 
 brandHome.addEventListener("click", function () {
@@ -331,6 +384,28 @@ brandHome.addEventListener("click", function () {
     showView("home");
 });
 
+// What Save and Host should use: the current image, including any
+// preview the user hasn't pressed "Apply" on yet
+async function getExportBlob() {
+    if (activeTool === "markup" && markupCanvas &&
+        (markupStrokes.length > 0 || markupTexts.length > 0)) {
+        selectedText = -1;   // don't export the dashed selection box
+        drawMarkup();
+        return canvasToBlob(markupCanvas);
+    }
+
+    if (activeTool === "adjust" && !isDefaultAdjust() && filterSupported()) {
+        return canvasToBlob(renderWithFilter());
+    }
+
+    if (activeTool === "remove-bg" && bgResultBlob) {
+        return bgResultBlob;
+    }
+
+    return state.blob;
+}
+
+// Save = download the image to the user's device
 saveLink.addEventListener("click", async function (e) {
     e.preventDefault();
 
@@ -358,6 +433,7 @@ saveLink.addEventListener("click", async function (e) {
     }
 });
 
+// Host = open / close the hosting panel
 hostLink.addEventListener("click", function (e) {
     e.preventDefault();
 
@@ -373,35 +449,90 @@ hostLink.addEventListener("click", function (e) {
     }
 });
 
-// What Save/Host should use: the image, including any unapplied preview
-async function getExportBlob() {
-    if (activeTool === "markup" && markupCanvas &&
-        (markupStrokes.length > 0 || markupTexts.length > 0)) {
-        selectedText = -1;
-        drawMarkup();
-        return canvasToBlob(markupCanvas);
-    }
-
-    if (activeTool === "adjust" && !isDefaultAdjust() && filterSupported()) {
-        return canvasToBlob(renderWithFilter());
-    }
-
-    if (activeTool === "remove-bg" && bgResultBlob) {
-        return bgResultBlob;
-    }
-
-    return state.blob;
-}
-
 
 /* ==========================
-   HOSTING (SUPABASE)
+   HOSTING (ImgBB)
    ========================== */
+
+// Shrinks and compresses an image before upload.
+// - Photos/screenshots become much smaller (saves the free quota and speeds up uploads)
+// - WebP keeps transparency, so background-removed images stay transparent
+// - GIFs are left alone so animations aren't destroyed
+// If the result is still too big, it tries again smaller and at lower quality.
+async function prepareForUpload(blob) {
+    if (blob.type === "image/gif") return blob;
+
+    const tempUrl = URL.createObjectURL(blob);
+    let img;
+    try {
+        img = await loadImage(tempUrl);
+    } finally {
+        URL.revokeObjectURL(tempUrl);
+    }
+
+    let scale = Math.min(1, CONFIG.MAX_UPLOAD_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    let best = blob;
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const quality = 0.85 - attempt * 0.1;
+        const out = await new Promise(function (resolve) {
+            canvas.toBlob(resolve, "image/webp", quality);
+        });
+
+        // Keep the smallest version we've produced so far
+        if (out && out.size < best.size) best = out;
+
+        if (best.size <= CONFIG.MAX_UPLOAD_BYTES) break;
+        scale *= 0.75;   // still too big: shrink and try again
+    }
+
+    return best;
+}
+
+// Uploads a Blob to ImgBB and returns the direct image URL
+async function uploadToImgBB(blob) {
+    const form = new FormData();
+    form.append("image", blob, "mochibox." + (EXTENSIONS[blob.type] || "png"));
+
+    let endpoint = "https://api.imgbb.com/1/upload?key=" + CONFIG.IMGBB_KEY;
+    if (CONFIG.IMGBB_EXPIRATION > 0) {
+        endpoint += "&expiration=" + CONFIG.IMGBB_EXPIRATION;
+    }
+
+    const res = await fetch(endpoint, { method: "POST", body: form });
+
+    let json = null;
+    try {
+        json = await res.json();
+    } catch (err) {
+        // The response wasn't JSON; handled below
+    }
+
+    if (!res.ok || !json || !json.success) {
+        const message = json && json.error && json.error.message;
+        throw new Error(message || "ImgBB upload failed (status " + res.status + ").");
+    }
+
+    return json.data.url;   // direct link to the image
+}
 
 function setHostStatus(text) {
     if (hostStatus) hostStatus.textContent = text;
 }
 
+// Tells the user how long links last, e.g. "Links stay online for 30 days."
+function expiryNote() {
+    if (CONFIG.IMGBB_EXPIRATION <= 0) return "";
+    const days = Math.round(CONFIG.IMGBB_EXPIRATION / 86400);
+    return " Links stay online for " + days + " day" + (days === 1 ? "" : "s") + ".";
+}
+
+// Copies the text of an input / textarea to the clipboard
 async function copyText(input, message) {
     if (!input || !input.value) return;
 
@@ -426,36 +557,26 @@ if (generateUrlBtn) {
         busy = true;
         generateUrlBtn.disabled = true;
         if (hostResults) hostResults.hidden = true;
-        setHostStatus("Uploading your image...");
 
         try {
-            if (!supabaseClient) {
-                throw new Error("Supabase didn't load. Refresh the page and try again.");
+            // 1. Get the final edited image (including any un-applied preview)
+            setHostStatus("Preparing your image...");
+            const original = await getExportBlob();
+            if (!original) throw new Error("Could not export your image.");
+
+            // 2. Shrink / compress it
+            const blob = await prepareForUpload(original);
+
+            if (blob.size > CONFIG.MAX_UPLOAD_BYTES) {
+                throw new Error("This image is too large to host (max " +
+                    formatBytes(CONFIG.MAX_UPLOAD_BYTES) + "). Try cropping it first.");
             }
 
-            // The final edited image (including any unapplied preview)
-            const blob = await getExportBlob();
-            if (!blob) throw new Error("Could not export your image.");
+            // 3. Upload to ImgBB
+            setHostStatus("Uploading (" + formatBytes(blob.size) + ")...");
+            const liveUrl = await uploadToImgBB(blob);
 
-            const ext = EXTENSIONS[blob.type] || "png";
-            const filePath = "uploads/" + makeId() + "." + ext;
-
-            const { data, error } = await supabaseClient.storage
-                .from(BUCKET)
-                .upload(filePath, blob, {
-                    contentType: blob.type || "image/png",
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (error) throw error;
-
-            const { data: urlData } = supabaseClient.storage
-                .from(BUCKET)
-                .getPublicUrl(data.path);
-
-            const liveUrl = urlData.publicUrl;
-
+            // 4. Show the results
             if (publicUrlInput) publicUrlInput.value = liveUrl;
             if (htmlCodeInput) {
                 htmlCodeInput.value = '<img src="' + liveUrl + '" alt="Image hosted with MOCHIBOX">';
@@ -465,7 +586,7 @@ if (generateUrlBtn) {
             }
 
             if (hostResults) hostResults.hidden = false;
-            setHostStatus("Your image is live! ✦");
+            setHostStatus("Your image is live! ✦" + expiryNote());
         } catch (err) {
             console.error("MOCHIBOX hosting error:", err);
             setHostStatus("Upload failed: " + (err.message || "unknown error"));
@@ -499,6 +620,7 @@ if (copyMarkdownBtn) {
    TOOLBAR
    ========================== */
 
+// Highlights the active tool button and shows only its control panel
 function updateToolUI() {
     toolButtons.forEach(function (b) {
         b.classList.toggle("active", b.dataset.tool === activeTool);
@@ -522,6 +644,7 @@ function closeActiveTool() {
     updateToolUI();
 }
 
+// Opens a tool (closing the previous one first)
 async function openTool(tool) {
     if (busy || tool === activeTool || !state.blob) return;
 
@@ -550,7 +673,7 @@ toolButtons.forEach(function (btn) {
 
 
 /* ==========================
-   CROP TOOL
+   CROP TOOL (uses Cropper.js)
    ========================== */
 
 function startCrop() {
@@ -606,7 +729,9 @@ cancelCropButton.addEventListener("click", closeActiveTool);
 
 
 /* ==========================
-   ADJUST TOOL
+   ADJUST TOOL (brightness, contrast, ...)
+   The sliders preview with a CSS filter; "Apply" bakes the
+   same filter into the real image using a canvas.
    ========================== */
 
 function filterSupported() {
@@ -621,7 +746,8 @@ function isDefaultAdjust() {
         Number(blurSlider.value) === 0;
 }
 
-// blurScale lets the blur on a full-size image match what the preview shows
+// Builds the CSS filter string. blurScale makes the blur on the
+// full-size image look the same as the smaller on-screen preview.
 function buildFilter(blurScale) {
     return "brightness(" + brightnessSlider.value + "%) " +
         "contrast(" + contrastSlider.value + "%) " +
@@ -630,6 +756,7 @@ function buildFilter(blurScale) {
         "blur(" + (Number(blurSlider.value) * blurScale) + "px)";
 }
 
+// Updates the numbers next to the sliders and the live preview
 function updateAdjustments() {
     brightnessValue.textContent = brightnessSlider.value + "%";
     contrastValue.textContent = contrastSlider.value + "%";
@@ -649,6 +776,7 @@ function resetAdjustValues() {
     updateAdjustments();
 }
 
+// Draws the image with the current filter onto a full-size canvas
 function renderWithFilter() {
     const canvas = document.createElement("canvas");
     canvas.width = editorImage.naturalWidth;
@@ -674,6 +802,7 @@ resetAdjustButton.addEventListener("click", resetAdjustValues);
 applyAdjustButton.addEventListener("click", async function () {
     if (busy || activeTool !== "adjust") return;
 
+    // Nothing changed: just close the tool
     if (isDefaultAdjust()) {
         closeActiveTool();
         return;
@@ -688,7 +817,7 @@ applyAdjustButton.addEventListener("click", async function () {
 
     try {
         const blob = await canvasToBlob(renderWithFilter());
-        resetAdjustValues();   // clear the CSS preview filter so it isn't applied twice
+        resetAdjustValues();   // clear the CSS preview so the filter isn't applied twice
         await setCurrentImage(blob);
         closeActiveTool();
     } catch (err) {
@@ -701,6 +830,8 @@ applyAdjustButton.addEventListener("click", async function () {
 
 /* ==========================
    BACKGROUND REMOVAL TOOL
+   Runs an AI model in the browser (@imgly/background-removal).
+   The first run downloads the model, so it can take a while.
    ========================== */
 
 function startBgRemoval() {
@@ -711,7 +842,7 @@ function startBgRemoval() {
     applyBgRemoval.hidden = true;
 }
 
-// Discards any unapplied preview and restores the real image
+// Throws away any un-applied preview and shows the real image again
 function closeBgRemoval() {
     bgResultBlob = null;
 
@@ -731,17 +862,19 @@ removeBackgroundBtn.addEventListener("click", async function () {
     bgStatus.textContent = "Loading AI model... This may take a while.";
 
     try {
+        // Load the library only once, and only when it's first needed
         if (!bgLib) {
             bgLib = await import("https://esm.sh/@imgly/background-removal@1.7.0");
         }
-        if (session !== toolSession) return;
+        if (session !== toolSession) return;   // user switched tools meanwhile
 
         bgStatus.textContent = "Processing your image...";
         const result = await bgLib.removeBackground(state.blob, {
             output: { format: "image/png" }
         });
-        if (session !== toolSession) return;   // user switched tools meanwhile
+        if (session !== toolSession) return;
 
+        // Show the result as a preview (not applied yet)
         const previewUrl = URL.createObjectURL(result);
 
         try {
@@ -774,6 +907,7 @@ applyBgRemoval.addEventListener("click", async function () {
         await setCurrentImage(blob);   // updates state.blob + state.url
         bgResultBlob = null;
 
+        // The preview URL is no longer needed
         if (previewUrl && previewUrl !== state.url && previewUrl.startsWith("blob:")) {
             URL.revokeObjectURL(previewUrl);
         }
@@ -790,7 +924,9 @@ cancelBgRemoval.addEventListener("click", closeActiveTool);
 
 
 /* ==========================
-   MARKUP TOOL
+   MARKUP TOOL (draw, text, eraser, undo)
+   Drawing happens on a canvas placed over the image. Strokes and
+   texts are kept as data, so they can be undone, erased and moved.
    ========================== */
 
 async function startMarkup(session) {
@@ -801,6 +937,7 @@ async function startMarkup(session) {
 
     markupImage = img;
 
+    // The canvas uses the image's real size; CSS scales it down for display
     markupCanvas = document.createElement("canvas");
     markupCanvas.id = "markupCanvas";
     markupCanvas.width = img.naturalWidth;
@@ -848,12 +985,14 @@ function closeMarkup() {
     editorImage.style.display = "";
 }
 
-// How many canvas pixels one screen pixel is (so brushes/text look the same on any image size)
+// How many canvas pixels one screen pixel covers.
+// Used so brushes and text look the same size on any image.
 function getScale() {
     const rect = markupCanvas.getBoundingClientRect();
     return rect.width ? markupCanvas.width / rect.width : 1;
 }
 
+// Mouse/touch position -> position on the canvas
 function getMarkupPosition(e) {
     const rect = markupCanvas.getBoundingClientRect();
 
@@ -863,6 +1002,7 @@ function getMarkupPosition(e) {
     };
 }
 
+// Redraw at most once per frame, so dragging stays smooth
 function scheduleRedraw() {
     if (redrawFrame) return;
 
@@ -872,6 +1012,7 @@ function scheduleRedraw() {
     });
 }
 
+// Draws everything: the image, then the strokes, then the texts
 function drawMarkup() {
     if (!markupCanvas || !markupCtx) return;
 
@@ -885,6 +1026,7 @@ function drawMarkup() {
         const pts = stroke.points;
         if (pts.length === 0) return;
 
+        // A single click makes a dot
         if (pts.length === 1) {
             ctx.beginPath();
             ctx.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
@@ -905,7 +1047,7 @@ function drawMarkup() {
         ctx.stroke();
     });
 
-    // Text
+    // Texts
     markupTexts.forEach(function (t, index) {
         ctx.font = "bold " + t.fontSize + "px Arial";
         ctx.fillStyle = t.color;
@@ -913,6 +1055,7 @@ function drawMarkup() {
         ctx.textBaseline = "middle";
         ctx.fillText(t.text, t.x, t.y);
 
+        // Dashed box around the selected text
         if (index === selectedText) {
             const width = ctx.measureText(t.text).width;
             const pad = t.fontSize * 0.25;
@@ -933,6 +1076,7 @@ function drawMarkup() {
 
 /* ---- history (undo) ---- */
 
+// Saves a snapshot so the next action can be undone
 function pushHistory() {
     markupHistory.push({
         strokes: markupStrokes.slice(),
@@ -953,8 +1097,9 @@ function undoMarkup() {
     drawMarkup();
 }
 
-/* ---- hit testing ---- */
+/* ---- hit testing (what is under the pointer?) ---- */
 
+// Returns the index of the text at this position, or -1
 function findTextAt(pos) {
     for (let i = markupTexts.length - 1; i >= 0; i--) {
         const t = markupTexts[i];
@@ -971,6 +1116,7 @@ function findTextAt(pos) {
     return -1;
 }
 
+// Distance from point p to the line segment a-b
 function distanceToSegment(p, a, b) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -982,7 +1128,7 @@ function distanceToSegment(p, a, b) {
     return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-// Removes one stroke near pos. Returns true if something was erased.
+// Removes ONE stroke near pos. Returns true if something was erased.
 function eraseAt(pos) {
     const scale = getScale();
 
@@ -1004,6 +1150,7 @@ function eraseAt(pos) {
         }
 
         if (hit) {
+            // Only one undo step per drag, however many strokes were erased
             if (!erasedThisDrag) {
                 pushHistory();
                 erasedThisDrag = true;
@@ -1015,7 +1162,7 @@ function eraseAt(pos) {
     return false;
 }
 
-/* ---- pointer events ---- */
+/* ---- pointer events (mouse, touch and pen) ---- */
 
 function onMarkupPointerDown(e) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -1025,7 +1172,7 @@ function onMarkupPointerDown(e) {
 
     const pos = getMarkupPosition(e);
 
-    // Eraser
+    // Eraser mode: start erasing
     if (eraserMode) {
         selectedText = -1;
         isErasing = true;
@@ -1035,7 +1182,7 @@ function onMarkupPointerDown(e) {
         return;
     }
 
-    // Select / move text
+    // Clicked on a text: select it and start moving it
     const textIndex = findTextAt(pos);
 
     if (textIndex !== -1) {
@@ -1048,7 +1195,7 @@ function onMarkupPointerDown(e) {
         return;
     }
 
-    // Draw
+    // Otherwise: start a new brush stroke
     selectedText = -1;
     pushHistory();
     isDrawing = true;
@@ -1073,6 +1220,7 @@ function onMarkupPointerMove(e) {
     }
 
     if (isMovingText && selectedText !== -1) {
+        // Save one undo step the first time the text actually moves
         if (!moveHistoryPushed) {
             pushHistory();
             moveHistoryPushed = true;
@@ -1117,6 +1265,7 @@ brushSize.addEventListener("input", function () {
     brushSizeValue.textContent = brushSize.value + "px";
 });
 
+// Adds the typed text to the middle of the image (drag it to move it)
 function addMarkupText() {
     if (!markupCanvas) return;
 
@@ -1153,6 +1302,7 @@ markupTextInput.addEventListener("keydown", function (e) {
     }
 });
 
+// Deletes the selected text. Returns true if there was one.
 function deleteSelectedText() {
     if (!markupCanvas || selectedText === -1) return false;
 
@@ -1171,7 +1321,7 @@ deleteMarkupTextButton.addEventListener("click", function () {
     }
 });
 
-// Delete / Backspace removes the selected text
+// Delete / Backspace also removes the selected text (unless typing in a box)
 document.addEventListener("keydown", function (e) {
     if (e.key !== "Delete" && e.key !== "Backspace") return;
     if (!markupCanvas || selectedText === -1) return;
@@ -1199,7 +1349,7 @@ clearMarkupButton.addEventListener("click", function () {
 applyMarkupButton.addEventListener("click", async function () {
     if (!markupCanvas || busy) return;
 
-    // Nothing drawn: just close the tool and keep the original image untouched
+    // Nothing drawn: just close the tool and keep the image untouched
     if (markupStrokes.length === 0 && markupTexts.length === 0) {
         closeActiveTool();
         return;
@@ -1208,7 +1358,7 @@ applyMarkupButton.addEventListener("click", async function () {
     busy = true;
 
     try {
-        selectedText = -1;
+        selectedText = -1;   // hide the selection box before exporting
         drawMarkup();
 
         const blob = await canvasToBlob(markupCanvas);
