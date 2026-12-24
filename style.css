@@ -655,3 +655,21 @@ button:active {
     cursor: wait;
     transform: none;
 }
+/* Buttons and inputs use the page font */
+button, input, textarea { font-family: inherit; }
+
+/* Match the home title */
+.nav-logo { font-family: "Bungee", sans-serif; font-weight: 400; }
+
+/* Compact editor on laptops */
+@media (min-width: 769px) {
+    .edit-main { min-height: 0; margin: 10px auto; padding: 14px 32px; }
+    .image-container {
+        height: calc(100vh - 270px);
+        min-height: 250px;
+        margin-top: 12px;
+        padding: 12px;
+    }
+    #editorImage, #markupCanvas { max-height: 100%; }
+    .toolbar { margin: 12px auto 0; padding: 8px; }
+}
