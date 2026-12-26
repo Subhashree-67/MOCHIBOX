@@ -28,7 +28,7 @@ const CONFIG = {
 
     // Only used for the "Links stay online for X days" message.
     // The real expiry is set inside worker.js (EXPIRATION). Keep them in sync.
-    LINK_LIFETIME_DAYS: 30,
+    LINK_LIFETIME_DAYS: 0,
 
     // Biggest file we accept when the user picks one (protects the browser's memory).
     MAX_INPUT_BYTES: 25 * 1024 * 1024,
