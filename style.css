@@ -673,3 +673,95 @@ button, input, textarea { font-family: inherit; }
     #editorImage, #markupCanvas { max-height: 100%; }
     .toolbar { margin: 12px auto 0; padding: 8px; }
 }
+/* ==========================
+   MOBILE FIXES
+   Paste at the very END of style.css
+   ========================== */
+
+/* Host panel: full-width fields on every screen */
+.host-panel {
+    max-width: 700px;
+    margin: 20px auto;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.host-panel label {
+    display: block;
+    margin: 14px 0 6px;
+    text-align: left;
+    font-weight: 600;
+}
+
+.host-panel input,
+.host-panel textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 10px;
+    border: 1px solid #B8C9B5;
+    border-radius: 10px;
+    font-size: 16px; /* stops iPhone zooming in on tap */
+}
+
+/* Tablets and phones */
+@media (max-width: 768px) {
+    body {
+        align-items: flex-start;
+    }
+
+    .edit-main {
+        width: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 16px;
+    }
+
+    .image-container {
+        min-height: 220px;
+        padding: 10px;
+    }
+
+    #editorImage,
+    #markupCanvas {
+        max-height: 60vh;
+    }
+
+    .toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        padding: 8px;
+    }
+
+    .crop-controls,
+    .adjust-buttons,
+    .markup-buttons,
+    .bg-remove-buttons {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    #brushSize,
+    #markupTextInput {
+        max-width: 100%;
+    }
+
+    #markupTextInput {
+        font-size: 16px;
+        min-width: 0;
+    }
+}
+
+/* Small phones */
+@media (max-width: 400px) {
+    .navbar {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .markup-buttons button {
+        flex: 1 1 40%;
+    }
+}
