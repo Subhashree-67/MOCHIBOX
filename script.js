@@ -193,7 +193,11 @@ let redrawFrame = 0;
 /* ==========================
    HELPERS
    ========================== */
-
+// Hide the old link when the image changes
+function clearHostResults() {
+    if (hostResults) hostResults.hidden = true;
+    if (hostStatus) hostStatus.textContent = "";
+}
 // Show either the home view or the edit view
 function showView(name) {
     homeView.hidden = name !== "home";
