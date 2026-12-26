@@ -253,6 +253,7 @@ async function setCurrentImage(blob) {
     state.blob = blob;
     state.url = newUrl;
     imagePreview.src = newUrl;
+    clearHostResults();
 
     if (oldUrl) URL.revokeObjectURL(oldUrl);
 }
@@ -290,6 +291,7 @@ function loadFile(file) {
     state.url = URL.createObjectURL(file);
 
     imagePreview.src = state.url;
+   clearHostResults();
     imagePreview.style.display = "block";
 
     uploadHeading.textContent = "Image selected!";
@@ -301,7 +303,13 @@ imageInput.addEventListener("change", function () {
     // Reset so choosing the same file again still triggers "change"
     imageInput.value = "";
 });
-
+// Enter or Space opens the file picker
+document.querySelector(".upload-label").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        imageInput.click();
+    }
+});
 // Drag & drop onto the upload box
 uploadBox.addEventListener("dragenter", function (e) {
     e.preventDefault();
@@ -398,7 +406,10 @@ async function getExportBlob() {
         return canvasToBlob(markupCanvas);
     }
 
-    if (activeTool === "adjust" && !isDefaultAdjust() && filterSupported()) {
+        if (activeTool === "adjust" && !isDefaultAdjust()) {
+        if (!filterSupported()) {
+            throw new Error("This browser can't save adjustments. Try Chrome, Edge or Firefox on a computer.");
+        }
         return canvasToBlob(renderWithFilter());
     }
 
